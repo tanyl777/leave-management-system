@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发起请假 - 请假管理系统</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="dashboard.html"><i class="bi bi-building"></i> 请假管理系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="dashboard.html">首页</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="apply.html">发起请假</a></li>
+                    <li class="nav-item"><a class="nav-link" href="history.html">请假记录</a></li>
+                </ul>
+                <div class="navbar-text text-white">
+                    👨‍🎓 <span id="navbarUserName">--</span>
+                    <button class="btn btn-sm btn-outline-light ms-2" onclick="logout()">退出</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-pencil-square"></i> 发起请假申请</div>
+                    <div class="card-body">
+                        <div id="successMsg" class="alert alert-success d-none">
+                            <i class="bi bi-check-circle"></i> 请假申请已提交，请等待审批。
+                        </div>
+                        <form id="applyForm">
+                            <div class="mb-3">
+                                <label class="form-label">请假类型 <span class="text-danger">*</span></label>
+                                <select class="form-select" id="leaveType" required>
+                                    <option value="">请选择类型</option>
+                                    <option value="事假">事假</option>
+                                    <option value="病假">病假</option>
+                                    <option value="婚假">婚假</option>
+                                    <option value="丧假">丧假</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="form-label">开始日期 <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="startDate" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">结束日期 <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="endDate" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">请假天数</label>
+                                <input type="text" class="form-control" id="days" readonly>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">请假原因 <span class="text-danger">*</span></label>
+                                <textarea class="form-control" id="reason" rows="4" placeholder="请详细说明请假原因..." required></textarea>
+                            </div>
+                            <div class="mb-3 p-3 bg-light rounded">
+                                <small class="text-muted">
+                                    <i class="bi bi-info-circle"></i>
+                                    <strong>审批说明：</strong>请假3天以内由班主任/辅导员审批；3天以上需班主任初审后由学院领导审批。
+                                </small>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                                <i class="bi bi-send"></i> 提交申请
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/app.js"></script>
+    <script>
+        // 自动计算天数
+        document.getElementById('startDate').addEventListener('change', calcDays);
+        document.getElementById('endDate').addEventListener('change', calcDays);
+
+        function calcDays() {
+            const start = new Date(document.getElementById('startDate').value);
+            const end = new Date(document.getElementById('endDate').value);
+            if (start && end && end >= start) {
+                const ms = end - start;
+                const days = Math.floor(ms / (1000 * 60 * 60 * 24)) + 1;
+                document.getElementById('days').value = days + ' 天';
+            } else {
+                document.getElementById('days').value = '';
+            }
+        }
+
+        document.getElementById('applyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const leaveType = document.getElementById('leaveType').value;
+            const reason = document.getElementById('reason').value;
+
+            const start = new Date(startDate);
+            const end = new Date(endDate);
+            if (end < start) {
+                alert('结束日期不能早于开始日期');
+                return;
+            }
+            const days = Math.floor((end - start) / (1000 * 60 * 60 * 24)) + 1;
+
+            const result = await api('/api/leave/apply', {
+                method: 'POST',
+                body: JSON.stringify({
+                    leave_type: leaveType,
+                    start_date: startDate,
+                    end_date: endDate,
+                    days: days,
+                    reason: reason
+                })
+            });
+
+            if (result && result.success) {
+                document.getElementById('applyForm').reset();
+                document.getElementById('days').value = '';
+                document.getElementById('successMsg').classList.remove('d-none');
+                window.scrollTo(0, 0);
+                setTimeout(() => {
+                    document.getElementById('successMsg').classList.add('d-none');
+                }, 5000);
+            }
+        });
+    </script>
+</body>
+</html>

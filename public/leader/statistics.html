@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统计分析 - 请假管理系统</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+    <script src="https://cdn.bootcdn.net/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-danger">
+        <div class="container">
+            <a class="navbar-brand" href="dashboard.html"><i class="bi bi-building"></i> 请假管理系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="dashboard.html">首页</a></li>
+                    <li class="nav-item"><a class="nav-link" href="approve.html">请假审批</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="statistics.html">统计分析</a></li>
+                </ul>
+                <div class="navbar-text text-white">
+                    👨‍💼 <span id="navbarUserName">--</span>
+                    <button class="btn btn-sm btn-outline-light ms-2" onclick="logout()">退出</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h5 class="mb-3"><i class="bi bi-bar-chart"></i> 请假统计分析</h5>
+
+        <!-- 概览数字 -->
+        <div class="row g-3 mb-4" id="overviewCards"></div>
+
+        <!-- 按班级统计图表 -->
+        <div class="card mb-4">
+            <div class="card-header">各班请假情况对比</div>
+            <div class="card-body">
+                <canvas id="classChart" height="280"></canvas>
+            </div>
+        </div>
+
+        <!-- 按班级统计表格 -->
+        <div class="card mb-4">
+            <div class="card-header">各班详细数据</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>班级</th><th>请假总数</th><th>已批准</th><th>已拒绝</th><th>待审批</th></tr>
+                    </thead>
+                    <tbody id="classTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 请假最多学生排行 -->
+        <div class="card mb-4">
+            <div class="card-header">请假最多学生排行</div>
+            <div class="card-body">
+                <canvas id="studentChart" height="280"></canvas>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">学生请假排行榜</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>排名</th><th>学生姓名</th><th>班级</th><th>请假次数</th><th>累计天数</th></tr>
+                    </thead>
+                    <tbody id="studentTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/app.js"></script>
+    <script>
+        let classChartInstance, studentChartInstance;
+
+        async function init() {
+            // 概览数据
+            const overview = await api('/api/statistics/overview');
+            if (overview) {
+                document.getElementById('overviewCards').innerHTML = `
+                    <div class="col-6 col-md-3">
+                        <div class="card stat-card p-3"><div class="text-muted small">请假总数</div><div class="number">${overview.total}</div></div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card stat-card p-3" style="border-left-color:#fd7e14;"><div class="text-muted small">待审批</div><div class="number" style="color:#fd7e14;">${overview.pending}</div></div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card stat-card p-3" style="border-left-color:#28a745;"><div class="text-muted small">已批准</div><div class="number" style="color:#28a745;">${overview.approved}</div></div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card stat-card p-3" style="border-left-color:#6f42c1;"><div class="text-muted small">学生总数</div><div class="number" style="color:#6f42c1;">${overview.totalStudents}</div></div>
+                    </div>
+                `;
+            }
+
+            // 按班级统计
+            const classData = await api('/api/statistics/by-class');
+            if (classData && classData.stats.length > 0) {
+                // 图表
+                const ctx1 = document.getElementById('classChart').getContext('2d');
+                if (classChartInstance) classChartInstance.destroy();
+                classChartInstance = new Chart(ctx1, {
+                    type: 'bar',
+                    data: {
+                        labels: classData.stats.map(s => s.class_name),
+                        datasets: [
+                            { label: '请假总数', data: classData.stats.map(s => s.total_leaves), backgroundColor: '#667eea' },
+                            { label: '已批准', data: classData.stats.map(s => s.approved_leaves), backgroundColor: '#28a745' },
+                            { label: '已拒绝', data: classData.stats.map(s => s.rejected_leaves), backgroundColor: '#dc3545' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: { legend: { position: 'bottom' } },
+                        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                    }
+                });
+
+                // 表格
+                document.getElementById('classTable').innerHTML = classData.stats.map(s => `
+                    <tr>
+                        <td><strong>${s.class_name}</strong></td>
+                        <td>${s.total_leaves}</td>
+                        <td><span class="text-success">${s.approved_leaves}</span></td>
+                        <td><span class="text-danger">${s.rejected_leaves}</span></td>
+                        <td><span class="text-warning">${s.pending_leaves}</span></td>
+                    </tr>
+                `).join('');
+            }
+
+            // 按学生统计
+            const studentData = await api('/api/statistics/by-student');
+            if (studentData && studentData.stats.length > 0) {
+                const top = studentData.stats.filter(s => s.total_leaves > 0);
+                // 图表
+                const ctx2 = document.getElementById('studentChart').getContext('2d');
+                if (studentChartInstance) studentChartInstance.destroy();
+                studentChartInstance = new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: top.map(s => s.real_name),
+                        datasets: [
+                            { label: '请假次数', data: top.map(s => s.total_leaves), backgroundColor: '#fd7e14' },
+                            { label: '累计天数', data: top.map(s => s.total_days), backgroundColor: '#6f42c1' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        indexAxis: 'y',
+                        plugins: { legend: { position: 'bottom' } },
+                        scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                    }
+                });
+
+                // 表格（按请假次数排名）
+                const sorted = [...top].sort((a, b) => b.total_leaves - a.total_leaves);
+                document.getElementById('studentTable').innerHTML = sorted.map((s, i) => `
+                    <tr>
+                        <td>${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</td>
+                        <td><strong>${s.real_name}</strong></td>
+                        <td>${s.class_name || '-'}</td>
+                        <td>${s.total_leaves} 次</td>
+                        <td>${s.total_days} 天</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

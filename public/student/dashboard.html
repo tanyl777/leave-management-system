@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生首页 - 请假管理系统</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.bootcdn.net/ajax/libs/bootstrap-icons/1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#"><i class="bi bi-building"></i> 请假管理系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link active" href="dashboard.html">首页</a></li>
+                    <li class="nav-item"><a class="nav-link" href="apply.html">发起请假</a></li>
+                    <li class="nav-item"><a class="nav-link" href="history.html">请假记录</a></li>
+                </ul>
+                <div class="navbar-text text-white">
+                    👨‍🎓 <span id="navbarUserName">--</span>
+                    <small class="opacity-75">(<span id="navbarUserRole">学生</span>)</small>
+                    <button class="btn btn-sm btn-outline-light ms-2" onclick="logout()">退出</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主体内容 -->
+    <div class="container mt-4">
+        <h5 class="mb-3">欢迎，<span id="welcomeName">同学</span></h5>
+
+        <!-- 统计卡片 -->
+        <div class="row g-3 mb-4" id="statCards">
+            <div class="col-6 col-md-3">
+                <div class="card stat-card p-3">
+                    <div class="text-muted small">我的请假</div>
+                    <div class="number" id="totalCount">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card stat-card p-3" style="border-left-color: #ffc107;">
+                    <div class="text-muted small">待审批</div>
+                    <div class="number" id="pendingCount" style="color:#ffc107;">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card stat-card p-3" style="border-left-color: #28a745;">
+                    <div class="text-muted small">已批准</div>
+                    <div class="number" id="approvedCount" style="color:#28a745;">0</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card stat-card p-3" style="border-left-color: #dc3545;">
+                    <div class="text-muted small">已拒绝</div>
+                    <div class="number" id="rejectedCount" style="color:#dc3545;">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快捷操作 -->
+        <div class="row g-3">
+            <div class="col-6">
+                <a href="apply.html" class="card text-decoration-none p-4 text-center hover-shadow">
+                    <i class="bi bi-pencil-square" style="font-size:2.5rem;color:#667eea;"></i>
+                    <p class="mt-2 fw-bold text-dark">发起请假</p>
+                </a>
+            </div>
+            <div class="col-6">
+                <a href="history.html" class="card text-decoration-none p-4 text-center">
+                    <i class="bi bi-clock-history" style="font-size:2.5rem;color:#17a2b8;"></i>
+                    <p class="mt-2 fw-bold text-dark">请假记录</p>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.bootcdn.net/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/app.js"></script>
+    <script>
+        async function loadStats() {
+            const user = await getUserInfo();
+            if (!user) return;
+            document.getElementById('welcomeName').textContent = user.real_name + ' 同学';
+
+            try {
+                const data = await api('/api/leave/list');
+                if (!data) return;
+                let pending = 0, approved = 0, rejected = 0;
+                data.list.forEach(item => {
+                    if (item.status === 'pending' || item.status === 'leader_pending') pending++;
+                    else if (item.status === 'approved') approved++;
+                    else if (item.status === 'rejected') rejected++;
+                });
+                document.getElementById('totalCount').textContent = data.list.length;
+                document.getElementById('pendingCount').textContent = pending;
+                document.getElementById('approvedCount').textContent = approved;
+                document.getElementById('rejectedCount').textContent = rejected;
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        loadStats();
+    </script>
+</body>
+</html>
